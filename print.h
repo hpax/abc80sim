@@ -105,6 +105,9 @@ struct abcprint {
     /* Compatibility or packet mode? */
     bool pktmode;
 
+    /* Client number - for debugging only */
+    uint8_t client;
+
     /* Position in file operations sequence (0 = initial command) */
     unsigned int fseq;
 

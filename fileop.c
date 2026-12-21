@@ -181,13 +181,13 @@ static inline enum host_file_mode file_mode(const struct fileop_file *ff)
 }
 
 #define TRACE_LINE 16
-static void trace_data(const void *data, int len, const char *pfx)
+static void trace_data(const struct abcprint *me, const void *data, int len, const char *pfx)
 {
     int i;
     const uint8_t *dp = data;
 
     while (len > 0) {
-	fprintf(tracef, "PR:  %-7s : ", pfx);
+	fprintf(tracef, "PR[%d]:  %-7s : ",  me->client, pfx);
 
 	for (i = 0; i < TRACE_LINE; i++) {
 	    if (i >= len)
@@ -1165,8 +1165,8 @@ bool file_op(struct abcprint *me, unsigned char c)
 	    me->nextpktnum = me->cmd[1];
 
         if (tracing(TRACE_PR)) {
-            fprintf(tracef, "PR:  %-7s : FF %02X %02x %04x",
-		    me->fop->name, me->cmd[0], me->cmd[1], me->ix);
+            fprintf(tracef, "PR[%d]:  %-7s : FF %02X %02x %04x",
+		    me->client, me->fop->name, me->cmd[0], me->cmd[1], me->ix);
 	    if (me->cmd[1] != me->nextpktnum)
 		fprintf(tracef, "  <seq err %02x expected %02x>",
 			me->cmd[1], me->nextpktnum);
@@ -1185,8 +1185,8 @@ bool file_op(struct abcprint *me, unsigned char c)
     if (me->endframe) {
 	if (me->endframe[0] != 0xef || me->csum) {
 	    if (tracing(TRACE_PR)) {
-		fprintf(tracef, "PR:  %-7s : bad endframe signature %02x %02x (expected %02x %02x)\n",
-			me->fop->name, me->endframe[0], me->endframe[1],
+		fprintf(tracef, "PR[%d]:  %-7s : bad endframe signature %02x %02x (expected %02x %02x)\n",
+			me->client, me->fop->name, me->endframe[0], me->endframe[1],
 			0xef, (uint8_t)(me->endframe[1] - me->csum));
 	    }
 	    goto drop_frame;
@@ -1203,8 +1203,8 @@ bool file_op(struct abcprint *me, unsigned char c)
 	    goto drop_frame;	/* Nothing more to do */
 	} else {
 	    if (tracing(TRACE_PR)) {
-		fprintf(tracef, "PR:  %-7s : dropping out of sequence frame (%02x expected %02x)\n",
-			me->fop->name, me->cmd[1], me->nextpktnum);
+		fprintf(tracef, "PR[%d]:  %-7s : dropping out of sequence frame (%02x expected %02x)\n",
+			me->client, me->fop->name, me->cmd[1], me->nextpktnum);
 	    }
 	    goto drop_frame;
 	}
@@ -1230,8 +1230,8 @@ bool file_op(struct abcprint *me, unsigned char c)
 	me->fseq++;
 	if (tracing(TRACE_PR)) {
 	    if (me->datalen) {
-		fprintf(tracef, "PR:  %-7s : <expect %u more bytes%s>\n",
-			me->fop->name, me->datalen,
+		fprintf(tracef, "PR[%d]:  %-7s : <expect %u more bytes%s>\n",
+			me->client, me->fop->name, me->datalen,
 			eof_size ? " + endframe" : "");
 	    }
 	}

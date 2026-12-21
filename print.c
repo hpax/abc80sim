@@ -243,7 +243,8 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 	    case 0xfd:
 		/* FF FD: End of job "done" */
 		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR:  FF %02X  : EOF - sending job to printer\n", c);
+		    fprintf(tracef, "PR[%d]:  FF %02X  : EOF - sending job to printer\n",
+			    me->client, c);
                 printer_close_default(me);
 		break;
 	    case 0xff:
@@ -253,14 +254,14 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 	    case 0xfa:
 		/* FF FA: "Acknowledge" */
 		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR:  FF FA  : ENQ - replying with AF\n");
+		    fprintf(tracef, "PR[%d]:  FF FA  : ENQ - replying with AF\n", me->client);
 
 		me->sd.func(me->sd.pvt, "\xaf", 1); /* Respond with AF */
 		break;
 	    case 0xf3:
 		/* FF F3: Printer data (terminate with FF EF) */
 		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR:  FF F3  : PRN - printer output\n");
+		    fprintf(tracef, "PR[%d]:  FF F3  : PRN - printer output\n", me->client);
 		me->pktmode = true;
 		me->istate = is_printer;
 		break;
@@ -273,7 +274,7 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 	    case 0xc0:
 		/* FF C0: Console output */
 		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR:  FF C0  : CON - console output\n");
+		    fprintf(tracef, "PR[%d]:  FF C0  : CON - console output\n", me->client);
 		me->istate = is_console;
 		break;
 	    case 0xa0 ... 0xbf:
@@ -286,7 +287,8 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 		/* FF EF: End frame (return to main state) */
 		/* FF F0: Do nothing ("null", return to main state) */
 		if (tracing(TRACE_PR)) {
-		    fprintf(tracef, "PR:  FF %02X  : %s\n", c,
+		    fprintf(tracef, "PR[%d]:  FF %02X  : %s\n",
+			    me->client, c,
 			    (c == 0xef) ? "end frame" :
 			    (c == 0xf0) ? "NOP" : "unknown");
 		}

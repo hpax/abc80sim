@@ -182,6 +182,7 @@ static int abcprint_launch_thread(void *selfp)
 static struct client_thread *
 abcprint_start_thread(const struct client_thread *ctparm)
 {
+    static uint8_t last_client = 0;
     struct client_thread *ct = malloc(sizeof *ct);
     if (!ct)
 	return NULL;
@@ -189,6 +190,7 @@ abcprint_start_thread(const struct client_thread *ctparm)
     *ct = *ctparm;
 
     SDL_LockMutex(client.m_launch);
+    ct->client = ++last_client;
     ct->tp = SDL_CreateThread(abcprint_launch_thread, "pun80-client", ct);
     if (ct->tp) {
 	client.count++;
