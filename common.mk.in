@@ -19,6 +19,9 @@ AR              = @AR@
 RANLIB          = @RANLIB@
 LIBOBJS         = @LIBOBJS@
 LIBS		= @LIBS@
+INSTALL		= @INSTALL@
+INSTALL_PROGRAM	= @INSTALL_PROGRAM@
+INSTALL_DATA	= @INSTALL_DATA@
 
 Z80_CROSS	= z80-none-elf-
 Z80_CPP		= $(CC) -E -x assembler-with-cpp
