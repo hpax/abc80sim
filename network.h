@@ -121,10 +121,6 @@ struct sockset {
 
 extern int open_socket(int af, const char *spec, const char *defsvc,
 		       unsigned int defport, struct sockset *passive);
-extern int sockset_accept(struct sockset *set);
-
-static inline int accept_socket(int sockfd) {
-    return socket_to_fd(accept(fd_to_socket(sockfd), NULL, 0));
-}
+extern int sockset_accept(struct sockset *set, char **peername);
 
 #endif /* NETWORK_H */

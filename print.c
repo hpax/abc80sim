@@ -1,6 +1,6 @@
 /* ----------------------------------------------------------------------- *
  *
- *   Copyright 2004-2022 H. Peter Anvin - All Rights Reserved
+ *   Copyright 2004-2026 H. Peter Anvin - All Rights Reserved
  *
  *   This program is free software; you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -190,17 +190,28 @@ void abcprint_reset(struct abcprint *me)
     me->pktmode = false;	/* Allow compatibility output */
 }
 
-struct abcprint *abcprint_init(send_func send_data, void *pvt)
+struct abcprint *
+abcprint_init(const char *client, unsigned int nr,
+	      send_func send_data, void *pvt)
 {
     struct abcprint *me = calloc(1, sizeof *me);
     if (!me)
 	return NULL;
 
-    me->sd.func = send_data;
-    me->sd.pvt = pvt;
+    me->client.name = client;
+    me->client.nr   = nr;
+    me->sd.func     = send_data;
+    me->sd.pvt      = pvt;
 
     fileop_init(me);
     abcprint_reset(me);
+
+    if (tracing(TRACE_PR)) {
+	fprintf(tracef, "PR[%u]: %s : client connected\n",
+		me->client.nr, me->client.name);
+	trace_flush();
+    }
+
     return me;
 }
 
@@ -208,6 +219,12 @@ void abcprint_shutdown(struct abcprint *me)
 {
     if (!me)
 	return;
+
+    if (tracing(TRACE_PR)) {
+	fprintf(tracef, "PR[%u]: %s : client disconnected\n",
+		me->client.nr, me->client.name);
+	trace_flush();
+    }
 
     printer_close_default(me);
     fileop_shutdown(me);
@@ -242,9 +259,11 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 	    case 0x00:		/* For limited backwards compatibility */
 	    case 0xfd:
 		/* FF FD: End of job "done" */
-		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR[%d]:  FF %02X  : EOF - sending job to printer\n",
-			    me->client, c);
+		if (tracing(TRACE_PR)) {
+		    fprintf(tracef, "PR[%u]:  FF %02X  : EOF - sending job to printer\n",
+			    me->client.nr, c);
+		    trace_flush();
+		}
                 printer_close_default(me);
 		break;
 	    case 0xff:
@@ -253,15 +272,17 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 		break;
 	    case 0xfa:
 		/* FF FA: "Acknowledge" */
-		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR[%d]:  FF FA  : ENQ - replying with AF\n", me->client);
+		if (tracing(TRACE_PR)) {
+		    fprintf(tracef, "PR[%u]:  FF FA  : ENQ - replying with AF\n", me->client.nr);
+		    trace_flush();
+		}
 
 		me->sd.func(me->sd.pvt, "\xaf", 1); /* Respond with AF */
 		break;
 	    case 0xf3:
 		/* FF F3: Printer data (terminate with FF EF) */
 		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR[%d]:  FF F3  : PRN - printer output\n", me->client);
+		    fprintf(tracef, "PR[%u]:  FF F3  : PRN - printer output\n", me->client.nr);
 		me->pktmode = true;
 		me->istate = is_printer;
 		break;
@@ -273,8 +294,10 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 		break;
 	    case 0xc0:
 		/* FF C0: Console output */
-		if (tracing(TRACE_PR))
-		    fprintf(tracef, "PR[%d]:  FF C0  : CON - console output\n", me->client);
+		if (tracing(TRACE_PR)) {
+		    fprintf(tracef, "PR[%u]:  FF C0  : CON - console output\n", me->client.nr);
+		    trace_flush();
+		}
 		me->istate = is_console;
 		break;
 	    case 0xa0 ... 0xbf:
@@ -287,10 +310,11 @@ void abcprint_recv(struct abcprint *me, const void *data, size_t len)
 		/* FF EF: End frame (return to main state) */
 		/* FF F0: Do nothing ("null", return to main state) */
 		if (tracing(TRACE_PR)) {
-		    fprintf(tracef, "PR[%d]:  FF %02X  : %s\n",
-			    me->client, c,
+		    fprintf(tracef, "PR[%u]:  FF %02X  : %s\n",
+			    me->client.nr, c,
 			    (c == 0xef) ? "end frame" :
 			    (c == 0xf0) ? "NOP" : "unknown");
+		    trace_flush();
 		}
 		break;
             }

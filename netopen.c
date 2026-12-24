@@ -96,6 +96,11 @@ static int socket_cloexec(SOCKET sock)
 
 #endif /* WIN32 */
 
+static int setsockint(SOCKET sock, int level, int optname, int val)
+{
+    return setsockopt(sock, level, optname, &val, sizeof val);
+}
+
 /*
  * Returns a malloc'd buffer in *name, free to free both name and serv.
  * Note that getaddrinfo wants NULL, not empty strings!
@@ -123,11 +128,6 @@ static int split_service(const char *spec, char **name, char **serv)
     return 0;
 }
 
-static int setsockopt_int(SOCKET sock, int level, int optname, int val)
-{
-    return setsockopt(sock, level, optname, (const void *)&val, sizeof val);
-}
-
 static SOCKET
 make_socket(const addrinfo_t *ai, struct sockset *passive, bool strict)
 {
@@ -135,9 +135,11 @@ make_socket(const addrinfo_t *ai, struct sockset *passive, bool strict)
     struct pollfd *ps;
     int socktype = ai->ai_socktype;
 
+    if (passive) {
 #ifdef SOCK_NONBLOCK
-    socktype |= passive ? SOCK_NONBLOCK : 0;
+	socktype |= SOCK_NONBLOCK;
 #endif
+    }
 #ifdef SOCK_CLOEXEC
     socktype |= SOCK_CLOEXEC;
 #endif
@@ -147,14 +149,14 @@ make_socket(const addrinfo_t *ai, struct sockset *passive, bool strict)
 	return INVALID_SOCKET;
 
     socket_cloexec(sock);
-    setsockopt_int(sock, SOL_SOCKET, SO_KEEPALIVE, 1);
+    setsockint(sock, SOL_SOCKET, SO_KEEPALIVE, 1);
     if (ai->ai_protocol == IPPROTO_TCP)
-	setsockopt_int(sock, IPPROTO_TCP, TCP_NODELAY, 1);
+	setsockint(sock, IPPROTO_TCP, TCP_NODELAY, 1);
 
     (void)strict;
 #if defined(SOL_IPV6) && defined(IPV6_V6ONLY)
     if (strict && ai->ai_family == AF_INET6) {
-	setsockopt_int(sock, SOL_IPV6, IPV6_V6ONLY, 1);
+	setsockint(sock, SOL_IPV6, IPV6_V6ONLY, 1);
     }
 #endif
 
@@ -165,8 +167,11 @@ make_socket(const addrinfo_t *ai, struct sockset *passive, bool strict)
 	if (!connect(sock, ai->ai_addr, ai->ai_addrlen))
 	    return sock;
     } else {
-	setsockopt_int(sock, SOL_SOCKET, SO_REUSEADDR, 1);
 	socket_nonblock(sock);
+	setsockint(sock, SOL_SOCKET, SO_REUSEADDR, 1);
+#ifdef SO_REUSEPORT
+	setsockint(sock, SOL_SOCKET, SO_REUSEPORT, 1);
+#endif
 
 	if (!bind(sock, ai->ai_addr, ai->ai_addrlen)) {
 	    ps = realloc(passive->psock, sizeof(*ps)*(passive->nsock + 1));
@@ -175,6 +180,7 @@ make_socket(const addrinfo_t *ai, struct sockset *passive, bool strict)
 		ps += passive->nsock++;
 		ps->fd = sock;	/* A SOCKET, not an fd... */
 		ps->events = POLLIN; /* accept() is considered input */
+		printf("passive->nsock = %lu\n", passive->nsock);
 		return sock;
 	    }
 	}
@@ -217,9 +223,11 @@ int open_socket(int af, const char *spec, const char *defsvc,
 	memset(&hints, 0, sizeof hints);
 	hints.ai_family   = af;
 	hints.ai_socktype = SOCK_STREAM;
-	hints.ai_flags    = AI_ADDRCONFIG | AI_V4MAPPED;
+	hints.ai_flags    = AI_ADDRCONFIG;
 	if (passive)
 	    hints.ai_flags |= AI_PASSIVE;
+	else if (af == AF_INET6)
+	    hints.ai_flags |= AI_V4MAPPED;
 
 	ai = NULL;
 	err = getaddrinfo(n, s, &hints, &ai);
@@ -235,13 +243,6 @@ int open_socket(int af, const char *spec, const char *defsvc,
     free(name);
 
     if (passive) {
-	/*
-	 * For some odd reason, at least on glibc 2.34 getaddrinfo()
-	 * returns the AF_INET any address before the AF_INET6 one,
-	 * which causes obvious problems, so in that case, try to
-	 * create an IPv6 listening port *first*... unless, of course,
-	 * we are asking to be IPv4 only.
-	 */
 	for (ap = ai; ap; ap = ap->ai_next) {
 	    const sockaddr_any_t *aps = (const sockaddr_any_t *)ap->ai_addr;
 
@@ -258,11 +259,9 @@ int open_socket(int af, const char *spec, const char *defsvc,
 		aix.ai_addrlen = sizeof in6addr;
 
 		sock = make_socket(&aix, passive, false);
-		if (sock != INVALID_SOCKET)
-		    passive_found++;
+	    } else {
+		sock = make_socket(ap, passive, af == AF_INET6);
 	    }
-
-	    sock = make_socket(ap, passive, af == AF_INET6);
 	    if (sock != INVALID_SOCKET)
 		passive_found++;
 	}
@@ -364,17 +363,106 @@ int open_socket(int af, const char *spec, unsigned int defport, bool passive)
 # define POLLRDHUP 0
 #endif
 
-static int sock_accept(SOCKET sock)
+static int sock_accept(SOCKET sock, char **peername)
 {
     SOCKET as;
+    char *portname = NULL;
 
 #if defined(HAVE_ACCEPT4) && defined(SOCK_CLOEXEC)
     as = accept4(sock, NULL, NULL, SOCK_CLOEXEC);
+    if (as == INVALID_SOCKET)
+	return -1;
 #else
     as = accept(sock, NULL, NULL);
+    if (as == INVALID_SOCKET)
+	return -1;
     socket_cloexec(as);
 #endif
+
+    if (peername) {
+	const uint16_t *portp;
+	const void *addrp;
+	sockaddr_any_t sa;
+	socklen_t slen = sizeof(sa);
+	socklen_t buflen;
+
+	if (getpeername(as, &sa.sa, &slen)) {
+	    /* This should not happen */
+	    closesocket(as);
+	    return -1;
+	}
+
+	switch (sa.sa.sa_family) {
+	case AF_INET:
+	    buflen = INET_ADDRSTRLEN + 6;
+	    addrp = &sa.sin.sin_addr;
+	    portp = &sa.sin.sin_port;
+	    goto ipvx;
+	case AF_INET6:
+	    buflen = INET6_ADDRSTRLEN + 6;
+	    addrp = &sa.sin6.sin6_addr;
+	    portp = &sa.sin6.sin6_port;
+	    goto ipvx;
+
+	ipvx:
+	{
+	    char *p;
+
+	    portname = malloc(buflen);
+	    if (!portname)
+		goto fail;
+
+	    if (inet_ntop(sa.sa.sa_family, addrp, portname, buflen))
+		goto fail;
+
+	    p = strchr(portname, '\0');
+	    snprintf(p, 7, ":%u", ntohs(*portp));
+	    break;
+	}
+#ifdef AF_UNIX
+	case AF_UNIX:
+	{
+	    sockaddr_any_t me;
+	    socklen_t me_len = sizeof(me);
+	    const char *path = "";
+	    if (!getsockname(as, &me.sa, &me_len) &&
+		me_len > offsetof(struct sockaddr_un, sun_path) &&
+		me.sun.sun_path[0])
+		path = me.sun.sun_path;
+
+#ifdef SO_PEERCRED
+	    {
+		struct ucred ucred;
+		socklen_t uclen = sizeof ucred;
+		memset(&ucred, 0, sizeof ucred);
+		if (!getsockopt(as, SOL_SOCKET, SO_PEERCRED, &ucred, &uclen) &&
+		    uclen >= sizeof ucred) {
+		    asprintf(&portname, "unix:%s:<pid %d>", path, ucred.pid);
+		}
+	    }
+#endif
+	    if (!portname)
+		asprintf(&portname, "unix:%s", path);
+	    break;
+	}
+#endif
+	default:
+	    asprintf(&portname, "socket:<af %u>", sa.sa.sa_family);
+	    break;
+	}
+
+	if (!portname)
+	    goto fail;
+
+	*peername = portname;
+    }
     return socket_to_fd(as);
+
+fail:
+    closesocket(as);
+    if (portname)
+	free(portname);
+    return -1;
 }
 
 /*
@@ -388,7 +476,7 @@ static int sock_accept(SOCKET sock)
 # define poll_retry() (errno == EAGAIN || errno == EINTR)
 #endif
 
-int sockset_accept(struct sockset *set)
+int sockset_accept(struct sockset *set, char **peername)
 {
     while (set->nsock) {
 	int pv = poll(set->psock, set->nsock, -1);
@@ -404,7 +492,7 @@ int sockset_accept(struct sockset *set)
 	for (unsigned int i = 0; i < set->nsock; i++) {
 	    struct pollfd *ps = &set->psock[i];
 	    if (ps->revents & POLLIN) {
-		int fd = sock_accept(ps->fd);
+		int fd = sock_accept(ps->fd, peername);
 		if (fd >= 0)
 		    return fd;
 	    } else if (ps->revents & POLLNVAL) {

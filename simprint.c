@@ -56,7 +56,7 @@ static void printer_reset(uint8_t sel)
     (void)sel;
 
     if (!me) {
-        me = abcprint_init(abcprint_send, NULL);
+        me = abcprint_init(strdup(program_name), 0, abcprint_send, NULL);
         if (sel == NO_SELECT)
             z80_register_irq(&dart_pr_irq);
     }

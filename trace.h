@@ -42,4 +42,10 @@ trace_dump(enum tracing flags, const char *prefix, const void *data, size_t l)
         trace_dump_data(prefix, data, l);
 }
 
+static inline void trace_flush(void)
+{
+    if (unlikely(tracef))
+	fflush(tracef);
+}
+
 #endif /* TRACE_H */

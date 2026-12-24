@@ -99,14 +99,18 @@ struct abcprint {
     /* Temporary file for actual printing using "raw" I/O */
     struct host_file *prfile;
 
+    /* Client info - for logging etc. */
+    struct {
+	const char *name;
+	unsigned int nr;
+    } client;
+
     /* Input state machine */
     enum input_state istate;
 
     /* Compatibility or packet mode? */
     bool pktmode;
 
-    /* Client number - for debugging only */
-    uint8_t client;
 
     /* Position in file operations sequence (0 = initial command) */
     unsigned int fseq;

@@ -9,7 +9,8 @@ struct abcprint;
 
 typedef ssize_t (*send_func)(void *, const void *, size_t);
 
-extern struct abcprint *abcprint_init(send_func, void *);
+extern struct abcprint *abcprint_init(const char *, unsigned int,
+				      send_func, void *);
 extern void abcprint_reset(struct abcprint *);
 extern void abcprint_recv(struct abcprint *, const void *, size_t);
 extern void abcprint_shutdown(struct abcprint *);

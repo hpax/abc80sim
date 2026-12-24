@@ -54,8 +54,9 @@ struct client_thread {
     int wfd;			/* Write file descriptor */
     client_func task;		/* Thread function */
     client_func ioerr;		/* Call this on EOF or I/O error */
+    unsigned int client_nr;	/* Client sequence number */
 
-    /* Port information if applicable, used by ioerr */
+    /* Port information if applicable */
     struct {
 	const char *name;	/* Name of port if applicable */
 	unsigned int speed;	/* Speed of port */
@@ -127,7 +128,8 @@ static int abcprint_client_task(struct client_thread *self)
 	goto quit;
     }
 
-    abcprint = abcprint_init(abcprint_daemon_send, self);
+    abcprint = abcprint_init(self->port.name, self->client_nr,
+			     abcprint_daemon_send, self);
     if (!abcprint)
 	goto quit;
 
@@ -182,16 +184,23 @@ static int abcprint_launch_thread(void *selfp)
 static struct client_thread *
 abcprint_start_thread(const struct client_thread *ctparm)
 {
-    static uint8_t last_client = 0;
+    static unsigned int last_client = 0;
     struct client_thread *ct = malloc(sizeof *ct);
-    if (!ct)
+    char *thread_name;
+
+    if (!ct || !ctparm->port.name)
 	return NULL;
 
     *ct = *ctparm;
 
     SDL_LockMutex(client.m_launch);
-    ct->client = ++last_client;
-    ct->tp = SDL_CreateThread(abcprint_launch_thread, "pun80-client", ct);
+    ct->client_nr = ++last_client;
+
+    asprintf(&thread_name, "%s PR[%u] %s",
+	     program_name, ct->client_nr, ct->port.name);
+    ct->tp = SDL_CreateThread(abcprint_launch_thread, thread_name, ct);
+    free(thread_name);
+
     if (ct->tp) {
 	client.count++;
     } else {
@@ -240,8 +249,8 @@ abcprint_serial_start(char *port, unsigned long baud, bool legacy)
 	}
     }
 
-    ctparm.ioerr     = opts.retry_port ? abcprint_serial_open : NULL;
-    ctparm.port.name = strdup(port);
+    ctparm.ioerr      = opts.retry_port ? abcprint_serial_open : NULL;
+    ctparm.port.name  = strdup(port);
     ctparm.port.speed = baud;
     ctparm.rfd = ctparm.wfd = -1;
 
@@ -258,17 +267,18 @@ static struct sockset servsocks = { .psock = NULL, .nsock = 0 };
 
 static int abcprint_listen_task(struct client_thread *self)
 {
-    struct client_thread ctparm = { .task = abcprint_client_task };
-
     (void)self;
 
     while (servsocks.nsock) {
+	struct client_thread ctparm = { .task = abcprint_client_task };
 	int fd;
+	char *portname;
 
-	ctparm.rfd = ctparm.wfd = fd = sockset_accept(&servsocks);
+	ctparm.rfd = ctparm.wfd = fd = sockset_accept(&servsocks, &portname);
 	if (fd < 0)
 	    break;
 
+	ctparm.port.name = portname;
 	abcprint_start_thread(&ctparm);
     }
     return 0;
@@ -308,8 +318,9 @@ int abcprint_run_servers(struct file_list *ports, unsigned long baud)
 	size_t netpfx = 0;
 
 	if (!strcmp(filename, "-") || !strcasecmp(filename, "stdio")) {
-	    ctparm.rfd = fileno(stdin);
-	    ctparm.wfd = fileno(stdout);
+	    ctparm.port.name = strdup("stdio");
+	    ctparm.rfd       = fileno(stdin);
+	    ctparm.wfd       = fileno(stdout);
 	    abcprint_start_thread(&ctparm);
 	    continue;
 	}
@@ -319,8 +330,10 @@ int abcprint_run_servers(struct file_list *ports, unsigned long baud)
 	    sscanf(filename, "%d,%d", &ctparm.rfd, &ctparm.wfd);
 	    if (ctparm.wfd < 0)
 		ctparm.wfd = ctparm.rfd;
-	    if (ctparm.rfd >= 0)
+	    if (ctparm.rfd >= 0) {
+		ctparm.port.name = strdup(filename);
 		abcprint_start_thread(&ctparm);
+	    }
 	    continue;
 	}
 
@@ -362,12 +375,17 @@ int abcprint_run_servers(struct file_list *ports, unsigned long baud)
     }
 
     if (servsocks.nsock) {
-	struct client_thread ltparm = { .task = abcprint_listen_task };
+	struct client_thread ltparm = {
+	    .task = abcprint_listen_task,
+	    .port.name = "[tcp listen]"
+	};
 	abcprint_start_thread(&ltparm);
     }
 
-    if (!client.count)
+    if (!client.count) {
+	fprintf(stderr, "%s: could not open any server ports\n", program_name);
 	return 1;		/* Nothing ever started... */
+    }
 
     unsigned int reaped = 0;
 
@@ -379,7 +397,7 @@ int abcprint_run_servers(struct file_list *ports, unsigned long baud)
 	reaped = 0;
 	SDL_UnlockMutex(client.m_launch);
 
-	if (!nclients)
+	if (!nclients && !client.count)
 	    break;
 
 	if (!client.reap)
@@ -390,6 +408,7 @@ int abcprint_run_servers(struct file_list *ports, unsigned long baud)
 	    client.reap = victim->reap;
 
 	    SDL_WaitThread(victim->tp, NULL);
+	    free((void *)victim->port.name);
 	    free(victim);
 	    reaped++;
 	}

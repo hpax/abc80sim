@@ -301,7 +301,7 @@ int main(int argc, char **argv)
     bool server_mode;
 
     (void)argc;
-    program_name = argv[0];
+    program_name = host_strip_path(argv[0]);
 
     setlocale(LC_ALL, "");
     nstime_init();
