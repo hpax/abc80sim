@@ -61,6 +61,13 @@ AC_CHECK_HEADERS_ONCE(endian.h)
 AC_CHECK_HEADERS_ONCE(sys/endian.h)
 AC_CHECK_HEADERS_ONCE(machine/endian.h)
 
+dnl Allow overriding the source of ROM files
+AC_ARG_WITH(roms, [alternate source of ROM files])
+AS_IF([test -d "$with_roms"],
+[ROMDIR=`cd "$with_roms" && pwd`],
+[ROMDIR='${top_srcdir}/roms'])
+AC_SUBST(ROMDIR)
+
 dnl Force gcc and gcc-compatible compilers treat signed integers
 dnl as 2's complement
 PA_ADD_CFLAGS([-fwrapv])
@@ -362,11 +369,6 @@ dnl options.
 dnl
 PA_CHECK_BAD_STDC_INLINE
 PA_C_TYPEOF
-
-dnl
-dnl support ccache
-dnl
-PA_ARG_ENABLED([ccache], [compile with ccache], [CC="ccache $CC"], [])
 
 AC_CONFIG_FILES([Makefile roms/Makefile roms/asmsrc/Makefile common.mk])
 AC_OUTPUT

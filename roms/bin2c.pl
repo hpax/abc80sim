@@ -15,47 +15,56 @@
 # bin2c.pl: binary file to C source converter
 #
 
+use strict;
 use integer;
 use bytes;
+use File::Spec;
+
 binmode STDIN;
 
-if ( $#ARGV != 0 ) {
-    print STDERR "Usage: $0 input_file [tablename] > output_file\n";
+sub make_symbol($$$) {
+    my($prefix, $input_file, $basedir) = @_;
+
+    $basedir = File::Spec->curdir() unless (defined($basedir));
+
+    my $p = File::Spec->abs2rel($input_file, $basedir);
+    my($v,$d,$f) = File::Spec->splitpath($p);
+    $f =~ s/\..*$//;		# Strip extension
+    $f = $prefix.$d.'_'.$f;
+    $f =~ s/[^A-Za-z0-9]+/_/g;
+    return $f;
+}
+
+my($input_file, $basedir) = @ARGV;
+
+if (!defined($input_file)) {
+    print STDERR "Usage: $0 input_file [basedir] > output_file\n";
     exit 1;
 }
 
-($input_file, $table_name) = @ARGV;
+my $table_name = make_symbol('rom_', $input_file, $basedir);
 
-unless (defined($table_name)) {
-    # This must match romhdr.pl
-    my $n = $input_file;
-    $n =~ s/^(\..)?/rom_/;
-    $n =~ s/\.[A-Za-z0-9]+$//;
-    $n =~ s/[^A-Za-z0-9]+/_/g;
-    $table_name = $n;
-}
-
-open(IN, '<:raw', $input_file)
+open(my $in, '<:raw', $input_file)
     or die "$0: unable to open input file $input_file: $!\n";
 
-$total_len = 0;
-$data = '';
-while (($n = read(IN, $data, 65536, $total_len)) > 0) {
+my $total_len = 0;
+my $data = '';
+while ((my $n = read(IN, $data, 65536, $total_len)) > 0) {
     $total_len += $n;
 }
-close(IN);
+close($in);
 
 # Prototype to keep the compiler from complaining
 printf "extern const unsigned char %s[%d];\n", $table_name, $total_len;
 
 printf "const unsigned char %s[%d] = {\n", $table_name, $total_len;
 
-$pos = 0;
-$linelen = 8;
+my $pos = 0;
+my $linelen = 8;
 
-for ( $i = 0 ; $i < $total_len ; $i++ ) {
-    $byte = substr($data, $i, 1);
-    if ( $pos >= $linelen ) {
+for (my $i = 0; $i < $total_len; $i++) {
+    my $byte = substr($data, $i, 1);
+    if ($pos >= $linelen) {
 	print ",\n\t";
 	$pos = 0;
     } elsif ( $pos > 0 ) {

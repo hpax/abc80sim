@@ -51,10 +51,8 @@ z80dis$(X): z80dis.$(O) z80dasm.$(O)
 roms:
 	$(MAKE) -C roms
 
-$(ROMLIB): roms
-
-%.c: %.rom bin2c.pl
-	$(PERL) bin2c.pl $< > $@ || ( rm -f $@ ; false )
+$(ROMLIB) roms/roms.h &:
+	$(MAKE) -C roms
 
 $(CLIB): $(LIBOBJS)
 	rm -f $@
@@ -69,10 +67,6 @@ helptxt.c: HELP.txt txt2c.sed
 baudtospeed.c: termios.c baudtospeed.sh
 	( $(CC) $(CFLAGS) -Wp,-dM -E termios.c || true ) \
 		| sh baudtospeed.sh > "$@"
-
-.PHONY: roms
-roms:
-	$(MAKE) -C roms
 
 .PHONY: asm
 asm: asmsrc

@@ -5,9 +5,10 @@ srcdir          := @srcdir@
 include $(top_srcdir)/common.mk
 
 ROMLIB		= roms.$(A)
+ROMDIR		= @ROMDIR@
 
-ROMS		= $(shell find . -type f -name \*.rom)
-ROMOBJ		= $(ROMS:.rom=.o)
+ROMS		= $(shell find $(ROMDIR) -type f -name \*.rom)
+ROMOBJ		= $(patsubst $(ROMDIR)/%.rom,build/%.o,$(ROMS))
 
 # Re-invoking $(MAKE) is essential so newly built .rom files can be found
 all:
@@ -15,21 +16,23 @@ all:
 	$(MAKE) $(ROMLIB) roms.h
 
 roms.h: romhdr.pl $(ROMS)
-	$(PERL) $^ > $@
+	$(PERL) romhdr.pl $(ROMDIR) $(ROMS) > '$@'
 
-%.c: %.rom bin2c.pl
-	$(PERL) bin2c.pl $< > $@
+build/%.c: $(ROMDIR)/%.rom bin2c.pl
+	mkdir -p '$(@D)'
+	$(PERL) bin2c.pl '$<' '$(ROMDIR)' > '$@'
 
 $(ROMLIB): $(ROMOBJ)
-	rm -f $@
-	$(AR) cq $@ $^
-	$(RANLIB) $@
+	rm -f '$@'
+	$(AR) cq '$@' $^
+	$(RANLIB) '$@'
 
 CLEAN_PATTERNS += *.c roms.h
 CLEAN_SUBDIRS   = asmsrc
 
 clean: clean.common
+	rm -rf build
 
 spotless: spotless.common
 
--include $(shell find . -name '.*.d')
+-include $(shell find build -name '.*.d')
