@@ -24,7 +24,8 @@ SRCS = abc80.c clock.c sdlscrn.c fgcolor.c screenshot.c \
 OBJS = $(patsubst %.c,%.$(O),$(SRCS))
 
 CLIB = clib.$(A)
-ROMLIB = roms/roms.$(A)
+ROMLIB = roms/build/roms.$(A)
+ROMHDR = roms/build/roms.h
 
 SRCDIRS = . clib
 
@@ -48,11 +49,12 @@ z80dis$(X): z80dis.$(O) z80dasm.$(O)
 	$(CC) $(LDFLAGS) -o z80dis$(X) $^
 
 .PHONY: roms
-roms:
+roms: $(ROMLIB) $(ROMHDR)
+
+$(ROMLIB) $(ROMHDR) &:
 	$(MAKE) -C roms
 
-$(ROMLIB) roms/roms.h &:
-	$(MAKE) -C roms
+abcmem.$(O): $(ROMHDR)
 
 $(CLIB): $(LIBOBJS)
 	rm -f $@

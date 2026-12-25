@@ -370,5 +370,5 @@ dnl
 PA_CHECK_BAD_STDC_INLINE
 PA_C_TYPEOF
 
-AC_CONFIG_FILES([Makefile roms/Makefile roms/asmsrc/Makefile common.mk])
+AC_CONFIG_FILES([Makefile roms/Makefile roms/src/Makefile common.mk])
 AC_OUTPUT

@@ -11,14 +11,17 @@ LDFLAGS = @z80ld.conf -T z80.ld --cref
 
 # Used for make clean
 AUXRAM   = abc80/nvram_20k abc80/nvram_22k abc80/no_nvram
-UFDDOS   = ../$(D)ufddos80.rom
-PRINT    = ../$(D)print80_29.rom ../$(D)print80_30.rom ../$(D)print80_28.rom
+UFDDOS   = $(outdir)/$(D)ufddos80.rom
+PRINT    = $(outdir)/$(D)print80_29.rom \
+	   $(outdir)/$(D)print80_30.rom \
+	   $(outdir)/$(D)print80_28.rom
 ROMS     = $(UFDDOS) $(PRINT)
 HDRS80   = $(D)nvram.inc abc80/abc80.inc abc80/auxram.inc abc80/print80.inc
 HDRS     = z80.inc $(HDRS80)
-TESTS	 = zexall/zexall.bin
+TESTS	 = $(outdir)/zexall/zexall.rom
 
 D	 = ./
+outdir	 = $(D)rom
 
 .SUFFIXES:
 
@@ -52,14 +55,9 @@ LDFLAGS_abc800/parsetst.elf = -Ttext=0x8008
 	$(Z80_OBJCOPY) -O binary $< $@
 
 # Default rule
-../%.rom: %.bin
+$(outdir)/%.rom: %.bin
 	mkdir -p $(@D) && cp -f $< $@
 
 clean: clean.common
 
-spotless:
-	$(MAKE) O=*/* spotless_O
-	$(MAKE) spotless.common
-
-spotless_O:
-	rm -f $(ROMS) $(TESTS)
+spotless: spotless.common

@@ -4,35 +4,57 @@ top_srcdir      := @top_srcdir@
 srcdir          := @srcdir@
 include $(top_srcdir)/common.mk
 
-ROMLIB		= roms.$(A)
+ROMLIB		= build/roms.$(A)
+ROMHDR		= build/roms.h
 ROMDIR		= @ROMDIR@
+binrom		= $(ROMDIR)
+srcrom		= $(ROMDIR)/src
+binromdir	= $(binrom)/rom
+srcromdir	= $(srcrom)/rom
 
-ROMS		= $(shell find $(ROMDIR) -type f -name \*.rom)
-ROMOBJ		= $(patsubst $(ROMDIR)/%.rom,build/%.o,$(ROMS))
+BINROMS		:= $(shell test -d '$(binromdir)' && \
+		     cd '$(binrom)' && \
+		     find rom -type f -name \*.rom -print)
+SRCROMS		:= $(shell test -d '$(srcromdir)' && \
+		     cd '$(srcrom)' && \
+		     find rom -type f -name \*.rom -print)
+ROMS		= $(BINROMS:%=$(binrom)/%) $(SRCROMS:%=$(srcrom)/%)
+ROMOBJ		= $(BINROMS:rom/%.rom=build/%.o) \
+		  $(SRCROMS:rom/%.rom=build/%.o)
+
+.DELETE_ON_ERROR:
 
 # Re-invoking $(MAKE) is essential so newly built .rom files can be found
 all:
-	$(MAKE) -C asmsrc
-	$(MAKE) $(ROMLIB) roms.h
+	$(MAKE) -C src
+	$(MAKE) $(ROMLIB) $(ROMHDR)
 
-roms.h: romhdr.pl $(ROMS)
-	$(PERL) romhdr.pl $(ROMDIR) $(ROMS) > '$@'
+build:
+	@mkdir -p '$@'
 
-build/%.c: $(ROMDIR)/%.rom bin2c.pl
-	mkdir -p '$(@D)'
-	$(PERL) bin2c.pl '$<' '$(ROMDIR)' > '$@'
+$(ROMHDR): $(ROMOBJ:%.o=%.h)
+	cat $^ > '$@'
+
+build/%.c build/%.h &: $(srcromdir)/%.rom bin2c.pl | build
+	@mkdir -p '$(@D)'
+	$(PERL) bin2c.pl '$<' '$@' '$(@:.c=.h)' '$*.rom'
+
+build/%.c build/%.h &: $(binromdir)/%.rom bin2c.pl | build
+	@mkdir -p '$(@D)'
+	$(PERL) bin2c.pl '$<' '$@' '$(@:.c=.h)' '$*.rom'
 
 $(ROMLIB): $(ROMOBJ)
+	@mkdir -p '$(@D)'
 	rm -f '$@'
 	$(AR) cq '$@' $^
 	$(RANLIB) '$@'
 
 CLEAN_PATTERNS += *.c roms.h
-CLEAN_SUBDIRS   = asmsrc
+CLEAN_SUBDIRS   = src
 
 clean: clean.common
 	rm -rf build
 
-spotless: spotless.common
+spotless: spotless.common clean
 
--include $(shell find build -name '.*.d')
+-include $(shell test -d build && find build -name '.*.d')

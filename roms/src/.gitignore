@@ -1,0 +1,7 @@
+*.com
+*.asm
+*.s
+*.map
+*.elf
+*.bas
+rom/

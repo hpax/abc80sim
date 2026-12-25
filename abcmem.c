@@ -7,7 +7,7 @@
 #include "abcfile.h"
 #include "as.h"
 #include "sysload.h"
-#include "roms/roms.h"
+#include "roms.h"
 
 /*
  * Common address spaces

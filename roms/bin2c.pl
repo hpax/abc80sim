@@ -22,42 +22,50 @@ use File::Spec;
 
 binmode STDIN;
 
-sub make_symbol($$$) {
-    my($prefix, $input_file, $basedir) = @_;
+sub make_symbol($$) {
+    my($prefix, $f) = @_;
 
-    $basedir = File::Spec->curdir() unless (defined($basedir));
-
-    my $p = File::Spec->abs2rel($input_file, $basedir);
-    my($v,$d,$f) = File::Spec->splitpath($p);
     $f =~ s/\..*$//;		# Strip extension
-    $f = $prefix.$d.'_'.$f;
+    $f = $prefix.$f;
     $f =~ s/[^A-Za-z0-9]+/_/g;
     return $f;
 }
 
-my($input_file, $basedir) = @ARGV;
+my($input_file, $output_file, $header_file, $symbol_base) = @ARGV;
 
-if (!defined($input_file)) {
-    print STDERR "Usage: $0 input_file [basedir] > output_file\n";
+if (!defined($input_file) || !defined($output_file)) {
+    print STDERR "Usage: $0 input_file output_file header_file [symbol_basename]\n";
     exit 1;
 }
+$symbol_base = $input_file unless(defined($symbol_base));
 
-my $table_name = make_symbol('rom_', $input_file, $basedir);
+my $table_name = make_symbol('rom_', $symbol_base);
 
 open(my $in, '<:raw', $input_file)
     or die "$0: unable to open input file $input_file: $!\n";
 
 my $total_len = 0;
 my $data = '';
-while ((my $n = read(IN, $data, 65536, $total_len)) > 0) {
+while ((my $n = read($in, $data, 65536, $total_len)) > 0) {
     $total_len += $n;
 }
 close($in);
 
-# Prototype to keep the compiler from complaining
-printf "extern const unsigned char %s[%d];\n", $table_name, $total_len;
 
-printf "const unsigned char %s[%d] = {\n", $table_name, $total_len;
+# Prototype to keep the compiler from complainingi
+my $proto = sprintf("extern const unsigned char %s[%d];\n",
+		    $table_name, $total_len);
+
+if (defined($header_file)) {
+    open(my $hdr, '>', $header_file) or die "$0: $header_file: $!\n";
+    print $hdr $proto;
+    close($hdr);
+}
+
+open(my $out, '>', $output_file) or die "$0: $output_file: $!\n";
+
+print $out $proto;
+printf $out "const unsigned char %s[%d] = {\n", $table_name, $total_len;
 
 my $pos = 0;
 my $linelen = 8;
@@ -65,17 +73,18 @@ my $linelen = 8;
 for (my $i = 0; $i < $total_len; $i++) {
     my $byte = substr($data, $i, 1);
     if ($pos >= $linelen) {
-	print ",\n\t";
+	print $out ",\n\t";
 	$pos = 0;
     } elsif ( $pos > 0 ) {
-	print ", ";
+	print $out ", ";
     } else {
-	print "\t";
+	print $out "\t";
     }
-    printf("0x%02x", unpack("C", $byte));
+    printf $out '0x%02x', unpack("C", $byte);
     $pos++;
 }
 
-print "\n};\n";
+print $out "\n};\n";
+close($out);
 
 exit 0;
