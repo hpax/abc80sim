@@ -16,7 +16,7 @@ PRINT    = ../$(D)print80_29.rom ../$(D)print80_30.rom ../$(D)print80_28.rom
 ROMS     = $(UFDDOS) $(PRINT)
 HDRS80   = $(D)nvram.inc abc80/abc80.inc abc80/auxram.inc abc80/print80.inc
 HDRS     = z80.inc $(HDRS80)
-TESTS	 = zexall/zexall.bin abc800/parsetst.bin
+TESTS	 = zexall/zexall.bin
 
 D	 = ./
 
