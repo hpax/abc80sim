@@ -18,6 +18,7 @@
 #include "nstime.h"
 #include "charset.h"
 #include "abcfile.h"
+#include "modules.h"
 
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_thread.h>
@@ -37,6 +38,8 @@ static const char *console_filename = NULL;
 
 static struct file_list server_ports;
 static unsigned long server_baud;
+
+static struct file_list use_modules;
 
 enum tracing traceflags;
 FILE *tracef;
@@ -177,7 +180,9 @@ static const struct path_option path_options[] = {
     {{"Fo", "-outputfile"}, &opts.outputfile, NULL},
     {{"Fn", "-nvramfile"}, &opts.nvramfile, NULL},
     {{"FS", "-server"}, &server_ports, add_file_to_list},
-    {{"LS", "-serverlist"}, &server_ports, add_file_to_list}
+    {{"LS", "-serverlist"}, &server_ports, add_file_to_list},
+    {{"FM", "-module"}, &use_modules, add_file_to_list},
+    {{"LM", "-modulelist"}, &use_modules, add_list_to_list},
 };
 
 static int set_path(const char *opt, const char *what)
@@ -578,6 +583,9 @@ int main(int argc, char **argv)
 
     hostfile_init();
 
+    modules_load(&use_modules);
+    filelist_free(&use_modules);
+
     if (memfile && opts.model != MODEL_ABC802) {
         fprintf(stderr, "WARNING: --memfile specified for a system "
                 "other than ABC802 - not possible\n");
@@ -617,6 +625,10 @@ int main(int argc, char **argv)
 
     server_mode = !!filelist_peek(&server_ports, NULL);
 
+    modules_run_hook(server_mode
+		     ? MODULE_SERVER_START
+		     : MODULE_SIM_START);
+
     if (detach == A_AUTO)
 	detach = server_mode;
 
@@ -641,7 +653,9 @@ int main(int argc, char **argv)
      * --------------------------------------------------------------------- */
 
     if (server_mode) {
-	return abcprint_run_servers(&server_ports, server_baud);
+	int err = abcprint_run_servers(&server_ports, server_baud);
+	modules_run_hook(MODULE_SERVER_STOP, err);
+	return err;
     }
 
     /*
@@ -680,6 +694,8 @@ int main(int argc, char **argv)
     while (*option)
 	load_sysfile(*option++);
 
+    modules_run_hook(MODULE_SIM_AFTER_SETUP);
+
     /*
      * Off we go...
      */
@@ -687,6 +703,8 @@ int main(int argc, char **argv)
     event_loop();               /* Handling external events and screen */
     atomic_store(&z80_quit, true);
     SDL_WaitThread(cpu_thread, NULL);
+
+    modules_run_hook(MODULE_SIM_STOP);
 
     if (opts.output)
 	dump_txt_screen(NULL, opts.outputfile);

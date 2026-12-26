@@ -15,6 +15,7 @@
 #include "network.h"
 #include "trace.h"
 #include "options.h"
+#include "modules.h"
 
 #include <SDL3/SDL.h>
 #include <signal.h>
@@ -118,6 +119,8 @@ static int abcprint_client_task(struct client_thread *self)
     ssize_t b = -1;
     struct abcprint *abcprint = NULL;
 
+    modules_run_hook(MODULE_SERVER_CONNECT, self);
+
     if (!ibuf) {
 	self->error = ENOMEM;
 	goto quit;
@@ -128,10 +131,14 @@ static int abcprint_client_task(struct client_thread *self)
 	goto quit;
     }
 
+    modules_run_hook(MODULE_SERVER_CONNECT, self);
+
     abcprint = abcprint_init(self->port.name, self->client_nr,
 			     abcprint_daemon_send, self);
     if (!abcprint)
-	goto quit;
+	goto disconnect;
+
+    modules_run_hook(MODULE_SERVER_RUNNING, self, abcprint);
 
     while (1) {
 	self->error = 0;
@@ -152,6 +159,9 @@ static int abcprint_client_task(struct client_thread *self)
 	    break;
 	}
     }
+
+disconnect:
+    modules_run_hook(MODULE_SERVER_DISCONNECT, self, abcprint);
 
 quit:
     if (abcprint)

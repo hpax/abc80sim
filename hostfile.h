@@ -132,13 +132,18 @@ extern int rename_file(struct host_file *hf, const char *newname);
 struct file_node;
 struct file_list {
     struct file_node *first, *last;
+    size_t count;
 };
 
 extern void filelist_add_file(struct file_list *, const char *, int);
 extern void filelist_add_list(struct file_list *, const char *, int);
 extern void filelist_free(struct file_list *);
-extern char *filelist_peek(struct file_list *, int *);
 extern char *filelist_pop(struct file_list *, int *);
+extern const char *filelist_peek(const struct file_list *, int *);
+static inline size_t filelist_count(const struct file_list *list)
+{
+    return list->count;
+}
 
 #define PRIV_MODE	(S_IRUSR|S_IWUSR)
 #define FILE_MODE	(S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP|S_IROTH|S_IWOTH)

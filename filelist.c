@@ -24,6 +24,7 @@ static int filelist_add(struct file_list *list, char *name, int type)
         list->first = node;
 
     list->last = node;
+    list->count++;
     return 0;
 }
 
@@ -103,6 +104,7 @@ char *filelist_pop(struct file_list *list, int *typep)
         if (list->last == node)
             list->last = NULL;
         free(node);
+	list->count--;
     }
 
     if (typep)
@@ -111,10 +113,10 @@ char *filelist_pop(struct file_list *list, int *typep)
     return filename;
 }
 
-char *filelist_peek(struct file_list *list, int *typep)
+const char *filelist_peek(const struct file_list *list, int *typep)
 {
-    char *filename = NULL;
-    struct file_node *node = list->first;
+    const char *filename = NULL;
+    const struct file_node *node = list->first;
     int type = 0;
 
     if (node) {

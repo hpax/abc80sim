@@ -100,6 +100,28 @@ dnl SDL headers
 AC_CHECK_HEADERS(SDL3/SDL.h)
 AC_CHECK_HEADERS(png.h)
 
+dnl
+dnl Loadable module support
+dnl
+AC_CHECK_HEADERS_ONCE(dlfcn.h)
+PA_ARG_ENABLED([modules],
+[dynamic module loading (Unix only for now)],
+[AC_CHECK_FUNCS(dlopen)
+AS_IF([test "x$ac_cv_header_dlfcn_h$ac_cv_func_dlopen" = xyesyes],
+[PA_ADD_CFLAGS(-rdynamic)
+PA_ADD_CFLAGS(-fvisibility=default)
+pa_enable_modules=yes
+])])
+
+AS_IF([test "x$pa_enable_modules" = xyes],
+[AC_DEFINE([ENABLE_MODULES], [1],
+[Define to 1 to enable loadable modules support.])],
+[
+dnl Don't make symbols visible, there is no point and it just
+dnl makes the code slower.
+PA_ADD_CFLAGS([-fvisibility=hidden])
+])
+
 dnl Bitwise operations
 PA_ADD_HEADERS(stdbit.h)
 PA_HAVE_FUNC(stdc_count_ones, (0U))
@@ -311,12 +333,6 @@ dnl
 dnl support sanitizers (if available)
 dnl
 PA_OPTION_SANITIZER
-
-dnl
-dnl Don't make symbols visible, there is no point and it just
-dnl makes the code slower.
-dnl
-PA_ADD_CFLAGS([-fvisibility=hidden])
 
 dnl If we have gcc, add appropriate code cleanliness options
 PA_ADD_CPPFLAGS([-W])

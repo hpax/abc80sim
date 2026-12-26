@@ -48,6 +48,8 @@ Options (defaults in brackets):
   -Ls, --scriptlist file   read list of script files
   -o,  --output            print text screen on exit
   -Fo, --outputfile        print text screen on exit to a file
+  -FM, --module file       load a dynamic module (if enabled)
+  -LM, --modulelist file   load a list of dynamic modules (if enabled)
        --detach            detach from console (default for --server)
        --initram hex...    initialize RAM areas to a specific value
        --initram random    initialize RAM areas to random content
