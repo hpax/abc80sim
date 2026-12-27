@@ -12,7 +12,7 @@ datarootdir     = @datarootdir@
 
 CC		= @CC@
 AUTODEPS        = @AUTODEPS@
-CPPFLAGS	= @CPPFLAGS@ @DEFS@ -I$(top_srcdir)
+CPPFLAGS	= @CPPFLAGS@ @DEFS@ -I. -I$(top_srcdir)
 CFLAGS		= $(CPPFLAGS) @CFLAGS@
 LDFLAGS		= $(CFLAGS) @LDFLAGS@
 AR              = @AR@

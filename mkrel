@@ -58,18 +58,19 @@ get_dlls () {
 
 for target in $native $targets; do
     (
-	mkdir "$target"
+	rm -rf "$target"
+	mkdir -p "$target"
 	cd "$target"
 	tar xf ../"$pv".tar.xz
 	(
 	    cd "$pv"
 	    ./configure --host="$target"
-	    make clean
-	    make -j
+	    make -j8
 	)
 	# Windows?
 	if [ -f "$pv"/abc80.exe ]; then
-	    cc=$(sed -ne 's/^CC[[:space:]]*=[[:space:]]*//p' "$pv"/Makefile)
+	    ${target}-strip "$pv"/*.exe
+	    cc=$(sed -ne 's/^CC[[:space:]]*=[[:space:]]*//p' "$pv"/common.mk)
 	    sysroot=$("$cc" -print-sysroot)
 	    if [ -d "$sysroot" ]; then
 		( cd "$pv" && get_dlls *.exe )

@@ -6,7 +6,7 @@
 
 top_srcdir      := @top_srcdir@
 srcdir          := @srcdir@
-include $(top_srcdir)/common.mk
+include common.mk
 
 .SECONDARY:
 .DELETE_ON_ERROR:
@@ -28,6 +28,7 @@ ROMLIB = roms/build/roms.$(A)
 ROMHDR = roms/build/roms.h
 
 SRCDIRS = . clib
+VPATH	+= $(srcdir)/clib
 
 TARGETS = @TARGETS@
 
@@ -55,6 +56,11 @@ $(ROMLIB) $(ROMHDR) &:
 	$(MAKE) -C roms
 
 abcmem.$(O): $(ROMHDR)
+
+clib:
+	mkdir -p $@
+
+$(LIBOBJS) : | clib
 
 $(CLIB): $(LIBOBJS)
 	rm -f $@

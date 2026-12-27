@@ -4,14 +4,25 @@ project=abc80sim
 target=x86_64-w64-mingw32
 dlldir="/usr/$target/sys-root/mingw/bin"
 
-./autogen.sh
-./configure --host="$target"
-make clean
-make -j
+if [ ! -f configure ]; then
+    ./autogen.sh
+fi
 ver="$(sed -r -e 's/^.*\"(.*)\".*$/\1/p' -e d < patchlevel.h)"
-mkdir -p win/"$project-$ver"
-cd win/"$project-$ver"
-cp ../../abc80.exe .
+
+rel="$project-$ver"
+build="$rel.build"
+rm -rf win/"$build"
+mkdir -p win/"$build"
+cd win/"$build"
+../../configure --host="$target"
+make clean
+make -j8
+cd ..
+rm -rf "$rel"
+mkdir -p "$rel"
+cd "$rel"
+cp ../"$build"/*.exe .
+${target}-strip *.exe
 todos < ../../HELP.txt > HELP.txt
 todos < ../../README > README.txt
 for d in SDL3.dll libwinpthread-1.dll libpng16-16.dll zlib1.dll; do

@@ -10,7 +10,7 @@ AC_CONFIG_SRCDIR([abc80.c])
 AC_CONFIG_HEADERS(config/config.h)
 
 AC_CONFIG_AUX_DIR(autoconf/helpers)
-AC_CONFIG_LIBOBJ_DIR(clib)
+AC_CONFIG_LIBOBJ_DIR([clib])
 
 AC_PREFIX_PROGRAM(abc80)
 
