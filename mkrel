@@ -17,6 +17,16 @@ mkdir -p "$dir"
 git archive --format=tar --prefix="$pv"/ HEAD | ( cd "$dir" && tar xvvf - )
 cd "$dir"
 ( cd "$pv" && ./autogen.sh )
+
+# Build source-dependent ROMs
+cp -a "$pv" rombuild
+cd rombuild
+./configure
+make -C roms
+cd ..
+mkdir -p "$pv"/roms/src/rom
+cp -a rombuild/roms/src/rom/. "$pv"/roms/src/rom/.
+
 tar cvvf "$pv".tar "$pv"
 xz -9ek "$pv".tar
 gzip -9 "$pv".tar
