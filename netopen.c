@@ -411,7 +411,7 @@ static int sock_accept(SOCKET sock, char **peername)
 	    if (!portname)
 		goto fail;
 
-	    if (inet_ntop(sa.sa.sa_family, addrp, portname, buflen))
+	    if (!inet_ntop(sa.sa.sa_family, addrp, portname, buflen))
 		goto fail;
 
 	    p = strchr(portname, '\0');
