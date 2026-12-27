@@ -21,7 +21,7 @@ HDRS     = z80.inc $(HDRS80)
 TESTS	 = $(outdir)/zexall/zexall.rom
 
 D	 = ./
-outdir	 = $(D)rom
+outdir	 = rom
 
 .SUFFIXES:
 
