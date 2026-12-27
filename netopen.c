@@ -180,7 +180,6 @@ make_socket(const addrinfo_t *ai, struct sockset *passive, bool strict)
 		ps += passive->nsock++;
 		ps->fd = sock;	/* A SOCKET, not an fd... */
 		ps->events = POLLIN; /* accept() is considered input */
-		printf("passive->nsock = %lu\n", passive->nsock);
 		return sock;
 	    }
 	}
