@@ -98,7 +98,7 @@ static int socket_cloexec(SOCKET sock)
 
 static int setsockint(SOCKET sock, int level, int optname, int val)
 {
-    return setsockopt(sock, level, optname, &val, sizeof val);
+    return setsockopt(sock, level, optname, (const void *)&val, sizeof val);
 }
 
 /*
@@ -418,7 +418,7 @@ static int sock_accept(SOCKET sock, char **peername)
 	    snprintf(p, 7, ":%u", ntohs(*portp));
 	    break;
 	}
-#ifdef AF_UNIX
+#if defined(AF_UNIX) && defined(HAVE_STRUCT_SOCKADDR_UN)
 	case AF_UNIX:
 	{
 	    sockaddr_any_t me;
